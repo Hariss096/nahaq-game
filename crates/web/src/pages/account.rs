@@ -2,7 +2,7 @@ use leptos::{ev::SubmitEvent, prelude::*, task::spawn_local};
 use leptos_router::hooks::use_navigate;
 use rigged_shared::api::{Credentials, validate_password, validate_username};
 
-use crate::{api, session::Session};
+use crate::{api, pages::legal::DeleteData, session::Session};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
@@ -45,14 +45,16 @@ pub fn Account() -> impl IntoView {
                 Mode::Signup => api::signup(&creds).await,
                 Mode::Login => api::login(&creds).await,
             };
-            busy.set(false);
+            let _ = busy.try_set(false);
             match result {
                 Ok(me) => {
                     session.me.set(Some(me));
                     password.set(String::new());
                     navigate("/ledger", Default::default());
                 }
-                Err(e) => error.set(Some(e)),
+                Err(e) => {
+                    let _ = error.try_set(Some(e));
+                }
             }
         });
     };
@@ -80,6 +82,8 @@ pub fn Account() -> impl IntoView {
                         <button class="button" on:click=logout>"Log out"</button>
                     </div>
                     {move || error.get().map(|e| view! { <p class="error">{e}</p> })}
+                    <h2>"Delete account"</h2>
+                    <DeleteData />
                 </section>
             }
         })

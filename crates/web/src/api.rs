@@ -1,7 +1,7 @@
 //! Typed calls to the Axum REST API. Same-origin, so the session cookie rides along.
 
 use gloo_net::http::{Request, Response};
-use rigged_shared::api::{ApiError, Credentials, GlobalStats, Ledger, Me, RoomCreated};
+use rigged_shared::api::{ApiError, Credentials, GlobalStats, Ledger, LegalInfo, Me, RoomCreated};
 use serde::de::DeserializeOwned;
 
 pub type ApiResult<T> = Result<T, String>;
@@ -59,4 +59,20 @@ pub async fn global() -> ApiResult<GlobalStats> {
 
 pub async fn create_room() -> ApiResult<RoomCreated> {
     parse(Request::post("/api/rooms").send().await.map_err(network)?).await
+}
+
+pub async fn legal() -> ApiResult<LegalInfo> {
+    parse(Request::get("/api/legal").send().await.map_err(network)?).await
+}
+
+pub async fn delete_account() -> ApiResult<()> {
+    let resp = Request::delete("/api/account")
+        .send()
+        .await
+        .map_err(network)?;
+    if resp.ok() {
+        Ok(())
+    } else {
+        Err(format!("Deletion failed ({}).", resp.status()))
+    }
 }

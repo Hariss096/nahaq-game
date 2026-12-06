@@ -1,10 +1,18 @@
-# Production: Postgres + the Rigged binary + Caddy (automatic HTTPS).
-# Copy .env.example to .env, set the values, then: docker compose up -d --build
+# Production: Postgres + the Rigged image from GHCR + Caddy (automatic HTTPS).
+# Copy .env.example to .env, fill it in, then:
+#   docker compose pull && docker compose up -d
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: rigged
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -17,8 +25,11 @@ services:
       retries: 12
 
   app:
+    # Built and pushed by CI from main. `docker compose build` builds it locally instead.
+    image: ${RIGGED_IMAGE:-ghcr.io/hariss096/nahaq-game:latest}
     build: .
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
@@ -26,10 +37,15 @@ services:
       DATABASE_URL: postgres://rigged:${POSTGRES_PASSWORD}@db/rigged
       COOKIE_SECURE: "true"
       ALLOWED_ORIGIN: https://${RIGGED_DOMAIN}
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+      LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+      LEGAL_HOSTING: ${LEGAL_HOSTING:-}
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - app
     ports:

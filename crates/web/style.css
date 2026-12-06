@@ -347,3 +347,13 @@ tr.me td { background: var(--manila); font-weight: 600; }
 
 /* Attribution question shown in place of the arena once the race ends. */
 .card.standalone { width: min(100%, 30rem); max-height: none; overflow: visible; margin-top: 0.4rem; }
+
+/* Legal pages and data deletion. */
+.legal { max-width: 42rem; }
+.legal h2 { font-size: 1.15rem; margin-top: 1.4em; }
+.operator { font-style: normal; font-family: var(--mono); line-height: 1.7; padding: 0.8rem 1rem; background: var(--paper); border: 1px solid var(--rule); }
+.legal-links { display: flex; gap: 1.2rem; justify-content: center; font-family: var(--mono); font-size: 0.8rem; }
+.button.danger { border-color: var(--oxblood); color: var(--oxblood); }
+.button.danger:hover { background: var(--oxblood); color: var(--paper); }
+.delete-data { margin: 0.6rem 0 1.4rem; }
+.card .button.primary { margin-bottom: 1rem; }

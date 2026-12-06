@@ -340,6 +340,24 @@ pub async fn logout(
     Ok((jar, StatusCode::NO_CONTENT))
 }
 
+/// `DELETE /api/account`: erase the current user, guest or registered.
+/// Sessions go with the user; their race rows stay only as anonymous numbers.
+pub async fn delete_account(
+    State(state): State<AppState>,
+    jar: CookieJar,
+) -> AppResult<(CookieJar, StatusCode)> {
+    let user = current_user(&state, &jar)
+        .await?
+        .ok_or_else(|| AppError::unauthorized("No session."))?;
+    sqlx::query("delete from users where id = $1")
+        .bind(user.id)
+        .execute(&state.db)
+        .await?;
+    tracing::info!(registered = !user.is_guest, "account deleted on request");
+    let jar = jar.remove(Cookie::build(COOKIE_NAME).path("/"));
+    Ok((jar, StatusCode::NO_CONTENT))
+}
+
 /// Hourly housekeeping: expired sessions, and guests idle for 30 days.
 /// Their round rows stay, anonymised, for the global numbers.
 pub async fn cleanup(state: &AppState) -> anyhow::Result<()> {

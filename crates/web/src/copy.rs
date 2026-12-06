@@ -17,7 +17,7 @@ pub fn verdict(row: &RevealRow, rows: &[RevealRow]) -> String {
         .iter()
         .filter(|r| r.id != row.id && r.advantage.is_rigged())
         .count();
-    let edge = lower_first(row.advantage.explain());
+    let edge = row.advantage.explain_to_holder();
     let place = format!("#{} of {}", row.rank, rows.len());
 
     match (row.advantage.is_rigged(), row.attribution) {

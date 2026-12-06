@@ -54,7 +54,8 @@ deploy/     Caddyfile
 
 ### Privacy
 
-No email, no analytics, no third-party requests. Fonts are self-hosted (Fraunces and IBM
+The privacy notice is at `/privacy` and the Impressum at `/impressum`; any player can delete
+their data from the privacy page. No email, no analytics, no third-party requests. Fonts are self-hosted (Fraunces and IBM
 Plex, SIL Open Font License, in `crates/web/assets/fonts`) instead of loaded from Google
 Fonts. Guests idle for 30 days are deleted; their race rows stay, anonymised, so the global
 numbers on the home page remain correct.
@@ -78,29 +79,49 @@ DATABASE_URL=postgres://rigged:rigged@localhost/rigged cargo run -p rigged-serve
 cd crates/web && trunk serve --open
 ```
 
-Smoke test (plays a public and a private round, about 90 seconds):
+Two end-to-end tests run against a live server (CI runs both on every pull request):
 
 ```sh
-pip install websockets
+pip install websockets playwright
+# API and game over WebSockets: public and private rounds, ledger, deletion (~90 s)
 python3 scripts/smoke_test.py http://127.0.0.1:3000
+# The real WASM client in headless Chrome, phone and desktop sizes (~2 min).
+# Fails on any console error; screenshots land in browser-shots/
+python3 scripts/browser_test.py http://127.0.0.1:3000
 ```
 
 ## Deploy to play.nahaq.com
 
-1. Get a small Linux VPS with Docker installed (1 vCPU and 2 GB RAM is plenty).
-2. At the DNS provider for nahaq.com, add an `A` record for `play` pointing at the
-   server's IPv4 address (and `AAAA` for IPv6 if it has one).
-3. On the server:
+CI builds the production image on every pull request and, once tests pass on `main`,
+pushes it to `ghcr.io/hariss096/nahaq-game` (`latest` and `sha-<commit>`). The server
+only pulls; it never compiles Rust.
+
+1. Get a small Linux VPS with Docker (2 vCPU and 4 GB RAM is plenty) and open ports 80
+   and 443. If the provider offers a data processing agreement (Hetzner calls it AVV),
+   sign it: the privacy notice says one is in place.
+2. Point an `A` record (and `AAAA` for IPv6) for `play` at the server. If the DNS is on
+   Cloudflare, start with the record set to DNS only so Caddy can get its certificate.
+3. GHCR packages start private. Either make the package public (GitHub, Packages,
+   nahaq-game, Package settings) or log in on the server with a token that has
+   `read:packages`: `echo $TOKEN | docker login ghcr.io -u Hariss096 --password-stdin`.
+4. On the server, copy `docker-compose.yml`, `deploy/Caddyfile` and `.env.example`
+   (as `.env`), fill in `.env`, then:
 
    ```sh
-   git clone <your repo> rigged && cd rigged
-   cp .env.example .env    # set RIGGED_DOMAIN and a long POSTGRES_PASSWORD
-   docker compose up -d --build
+   docker compose pull
+   docker compose up -d
+   docker compose logs -f app   # expect "listening on"; no LEGAL_* warning
    ```
 
-Caddy requests the TLS certificate on first start once DNS resolves. Ports 80 and 443 must
-be open. The first build takes several minutes because it compiles Trunk; later builds reuse
-that layer.
+5. From your laptop: `python3 scripts/smoke_test.py https://play.nahaq.com`.
+
+**Updating:** `docker compose pull && docker compose up -d`. Migrations run on start.
+Rooms live in memory, so a restart ends races in progress.
+
+**Backups:** run `docker compose exec -T db pg_dump -U rigged rigged | gzip > rigged-$(date +%F).sql.gz`
+nightly from cron and copy the file off the server.
+
+Container logs are rotated (3 files of 10 MB per service). Caddy keeps no access logs.
 
 ## Configuration
 
@@ -112,6 +133,14 @@ that layer.
 | `COOKIE_SECURE` | `false` | Set the Secure cookie flag (true behind HTTPS) |
 | `ALLOWED_ORIGIN` | unset | If set, WebSocket handshakes must come from this origin |
 | `RUST_LOG` | `rigged_server=info` | Log filter |
+| `LEGAL_NAME` | unset | Operator name for the Impressum and privacy notice |
+| `LEGAL_ADDRESS` | unset | Postal address, lines separated by `\|` |
+| `LEGAL_EMAIL` | unset | Contact email |
+| `LEGAL_HOSTING` | unset | Hosting provider named in the privacy notice |
+
+The operator details live in the server's environment rather than the repository, so a
+public repo never contains a home address. The server logs a warning at startup if any of
+the first three is missing.
 
 ## Tuning
 
@@ -130,5 +159,7 @@ With the current values a race ends around 40 to 80 coins per player.
 | POST | `/api/logout` | |
 | GET | `/api/ledger` | Registered only |
 | GET | `/api/global` | Public aggregate numbers |
+| GET | `/api/legal` | Operator details from `LEGAL_*` |
+| DELETE | `/api/account` | Deletes the current user, guest or registered |
 | POST | `/api/rooms` | Registered only; returns `{code}` |
 | GET | `/ws?room=CODE` | WebSocket; omit `room` for matchmaking |

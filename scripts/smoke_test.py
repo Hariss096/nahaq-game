@@ -141,6 +141,16 @@ async def main():
     assert status == 200 and ledger["rounds"] >= 1
     print("global:", alice.call("GET", "/api/global")[1])
     print("alice me:", alice.call("GET", "/api/me")[1])
+
+    # Account deletion: the user and session go, the race rows stay anonymous.
+    rounds_before = alice.call("GET", "/api/global")[1]["rounds"]
+    status, _ = host.call("DELETE", "/api/account")
+    assert status == 204, status
+    assert host.call("GET", "/api/me")[0] == 401
+    status, _ = Client("relogin").call("POST", "/api/login", {"username": "smoke_host", "password": "smoke-test-pw"})
+    assert status == 401, status
+    assert alice.call("GET", "/api/global")[1]["rounds"] == rounds_before
+    print("deletion: ok")
     print("OK")
 
 
