@@ -106,6 +106,17 @@ impl Advantage {
         }
     }
 
+    /// The same as `explain`, addressed to the player who held it: "You " + this.
+    pub fn explain_to_holder(self) -> &'static str {
+        match self {
+            Advantage::None => "played by the stated rules.",
+            Advantage::Speed => "moved 30% faster than everyone else.",
+            Advantage::Magnet => "collected coins from twice the normal distance.",
+            Advantage::HeadStart => "started the round with 8 coins already banked.",
+            Advantage::CoinRain => "had about a third of new coins spawn close to you.",
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Advantage::None => "none",

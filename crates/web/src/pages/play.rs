@@ -455,7 +455,7 @@ pub fn Play() -> impl IntoView {
             </div>
             {move || attribution_view(h)}
             {move || reveal_view(h)}
-            <p class="controls-hint">
+            <p class="controls-hint" class:hidden=race_over>
                 "Move with WASD or the arrow keys, or press and hold where you want to go."
             </p>
         </section>
@@ -722,7 +722,7 @@ fn reveal_view(h: Handles) -> Option<AnyView> {
                 <div class="scroll">
                     <table>
                         <thead>
-                            <tr><th>"Rank"</th><th>"Player"</th><th>"Coins"</th><th>"Hidden edge"</th><th>"Said it was"</th></tr>
+                            <tr><th>"Rank"</th><th>"Player"</th><th>"Coins"</th><th>"Hidden edge"</th><th>"Answer"</th></tr>
                         </thead>
                         <tbody>{body}</tbody>
                     </table>

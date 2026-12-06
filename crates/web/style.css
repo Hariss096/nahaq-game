@@ -356,3 +356,4 @@ tr.me td { background: var(--manila); font-weight: 600; }
 .button.danger { border-color: var(--oxblood); color: var(--oxblood); }
 .button.danger:hover { background: var(--oxblood); color: var(--paper); }
 .delete-data { margin: 0.6rem 0 1.4rem; }
+.card .button.primary { margin-bottom: 1rem; }
