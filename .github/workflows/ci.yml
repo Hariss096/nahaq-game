@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-play:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: rigged
+          POSTGRES_PASSWORD: rigged
+          POSTGRES_DB: rigged
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U rigged"
+          --health-interval 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://rigged:rigged@localhost/rigged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Unit tests
+        run: cargo test --workspace
+
+      - name: Build WASM client
+        working-directory: crates/web
+        run: trunk build --release
+
+      - name: Play rounds against a live server
+        run: |
+          cargo build -p rigged-server
+          STATIC_DIR=dist ./target/debug/rigged-server &
+          for i in $(seq 1 30); do curl -sf localhost:3000/api/health && break; sleep 1; done
+          curl -sf localhost:3000/ | grep -q rigged-web
+          pip install websockets
+          python3 scripts/smoke_test.py

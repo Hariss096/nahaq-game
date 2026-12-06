@@ -1,0 +1,14 @@
+[build]
+target = "index.html"
+dist = "../../dist"
+
+[serve]
+port = 8080
+
+# Forward API and WebSocket traffic to the Axum server during development.
+[[proxy]]
+backend = "http://127.0.0.1:3000/api/"
+
+[[proxy]]
+backend = "ws://127.0.0.1:3000/ws"
+ws = true

@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/shared", "crates/server", "crates/web"]
+# `cargo build` at the root builds the native crates; the web crate is built by Trunk.
+default-members = ["crates/shared", "crates/server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# let-chains in edition 2024
+rust-version = "1.88"
+license = "MIT"
+
+[workspace.dependencies]
+rigged-shared = { path = "crates/shared" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+# Small WASM bundle for the browser client.
+[profile.release.package.rigged-web]
+opt-level = "z"

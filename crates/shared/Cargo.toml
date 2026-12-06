@@ -1,0 +1,13 @@
+[package]
+name = "rigged-shared"
+description = "Types and game rules shared by the Rigged server and WASM client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
