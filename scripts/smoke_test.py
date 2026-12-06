@@ -54,7 +54,7 @@ async def play(client, room=None, chase=True, answer="skill", start=False, start
     me = None
     loop = asyncio.get_running_loop()
     deadline = loop.time() + max_secs
-    async with websockets.connect(url, additional_headers={"Cookie": client.cookie()}, proxy=None) as ws:
+    async with websockets.connect(url, additional_headers={"Cookie": client.cookie()}, origin=BASE, proxy=None) as ws:
         while loop.time() < deadline:
             msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=max_secs))
             t = msg["t"]
