@@ -43,6 +43,8 @@ fn App() -> impl IntoView {
                     <Route path=path!("/play") view=pages::play::Play />
                     <Route path=path!("/account") view=pages::account::Account />
                     <Route path=path!("/ledger") view=pages::ledger::LedgerPage />
+                    <Route path=path!("/privacy") view=pages::legal::Privacy />
+                    <Route path=path!("/impressum") view=pages::legal::Impressum />
                 </Routes>
             </main>
             <footer class="colophon">
@@ -51,6 +53,10 @@ fn App() -> impl IntoView {
                     <span lang="ur">"ناحق"</span> " is Urdu for injustice."
                 </p>
                 <p class="fineprint">"Built in Rust: Axum on the server, Leptos compiled to WebAssembly in your browser."</p>
+                <p class="legal-links">
+                    <a href="/privacy">"Privacy"</a>
+                    <a href="/impressum">"Impressum"</a>
+                </p>
             </footer>
         </Router>
     }

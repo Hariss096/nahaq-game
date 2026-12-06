@@ -65,6 +65,23 @@ pub struct Ledger {
     pub recent: Vec<LedgerRound>,
 }
 
+/// Operator details for the Impressum and privacy notice. They come from the
+/// server's environment, so personal data never sits in the repository.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct LegalInfo {
+    pub name: Option<String>,
+    pub address_lines: Vec<String>,
+    pub email: Option<String>,
+    /// Hosting provider named in the privacy notice, e.g. "Hetzner Online GmbH, Germany".
+    pub hosting: Option<String>,
+}
+
+impl LegalInfo {
+    pub fn configured(&self) -> bool {
+        self.name.is_some() && !self.address_lines.is_empty() && self.email.is_some()
+    }
+}
+
 /// Aggregate numbers shown on the home page.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct GlobalStats {

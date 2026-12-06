@@ -17,9 +17,11 @@ use std::{
 
 use anyhow::Context;
 use axum::{
-    Router,
-    routing::{get, post},
+    Json, Router,
+    extract::State,
+    routing::{delete, get, post},
 };
+use rigged_shared::api::LegalInfo;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tokio::net::TcpListener;
 use tower_http::{
@@ -33,6 +35,32 @@ pub struct Config {
     pub cookie_secure: bool,
     /// If set, WebSocket handshakes must carry exactly this Origin.
     pub allowed_origin: Option<String>,
+    /// Operator details for the Impressum and privacy notice.
+    pub legal: LegalInfo,
+}
+
+fn env_nonempty(name: &str) -> Option<String> {
+    env::var(name)
+        .ok()
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty())
+}
+
+/// `LEGAL_ADDRESS` uses `|` between lines, e.g. `Musterstr. 1|80331 München|Germany`.
+fn legal_from_env() -> LegalInfo {
+    LegalInfo {
+        name: env_nonempty("LEGAL_NAME"),
+        address_lines: env_nonempty("LEGAL_ADDRESS")
+            .map(|a| {
+                a.split('|')
+                    .map(|l| l.trim().to_owned())
+                    .filter(|l| !l.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default(),
+        email: env_nonempty("LEGAL_EMAIL"),
+        hosting: env_nonempty("LEGAL_HOSTING"),
+    }
 }
 
 #[derive(Clone)]
@@ -47,6 +75,11 @@ fn env_flag(name: &str) -> bool {
     env::var(name).is_ok_and(|v| matches!(v.as_str(), "1" | "true" | "yes"))
 }
 
+/// `GET /api/legal`
+async fn legal(State(state): State<AppState>) -> Json<LegalInfo> {
+    Json(state.config.legal.clone())
+}
+
 pub fn router(state: AppState, static_dir: &str) -> Router {
     let index = format!("{static_dir}/index.html");
     // Unknown paths fall back to index.html so client-side routes work on reload.
@@ -59,6 +92,8 @@ pub fn router(state: AppState, static_dir: &str) -> Router {
         .route("/api/signup", post(auth::signup))
         .route("/api/login", post(auth::login))
         .route("/api/logout", post(auth::logout))
+        .route("/api/account", delete(auth::delete_account))
+        .route("/api/legal", get(legal))
         .route("/api/ledger", get(stats::ledger))
         .route("/api/global", get(stats::global))
         .route("/api/rooms", post(game::create_room))
@@ -97,10 +132,17 @@ async fn main() -> anyhow::Result<()> {
         rooms: game::Rooms::default(),
         config: Arc::new(Config {
             cookie_secure: env_flag("COOKIE_SECURE"),
-            allowed_origin: env::var("ALLOWED_ORIGIN").ok().filter(|s| !s.is_empty()),
+            allowed_origin: env_nonempty("ALLOWED_ORIGIN"),
+            legal: legal_from_env(),
         }),
         login_failures: Arc::default(),
     };
+
+    if !state.config.legal.configured() {
+        tracing::warn!(
+            "LEGAL_NAME, LEGAL_ADDRESS and LEGAL_EMAIL are not all set: the Impressum and privacy notice are incomplete"
+        );
+    }
 
     let housekeeping = state.clone();
     tokio::spawn(async move {

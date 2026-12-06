@@ -223,7 +223,12 @@ impl Handles {
     }
 }
 
-fn connect(h: Handles, room: Option<String>, mut outgoing: mpsc::UnboundedReceiver<ClientMsg>) {
+fn connect(
+    h: Handles,
+    room: Option<String>,
+    mut outgoing: mpsc::UnboundedReceiver<ClientMsg>,
+    alive: Arc<AtomicBool>,
+) {
     let ws = match WebSocket::open(&ws_url(room.as_deref())) {
         Ok(ws) => ws,
         Err(err) => {
@@ -247,9 +252,13 @@ fn connect(h: Handles, room: Option<String>, mut outgoing: mpsc::UnboundedReceiv
         let _ = sink.close().await;
     });
 
-    // Reader.
+    // Reader. Frames can still arrive after the page is gone; drop them then,
+    // because the page's signals have been disposed.
     spawn_local(async move {
         while let Some(frame) = stream.next().await {
+            if !alive.load(Ordering::Relaxed) {
+                return;
+            }
             match frame {
                 Ok(Message::Text(text)) => match serde_json::from_str::<ServerMsg>(&text) {
                     Ok(msg) => {
@@ -262,6 +271,9 @@ fn connect(h: Handles, room: Option<String>, mut outgoing: mpsc::UnboundedReceiv
                 Ok(Message::Bytes(_)) => {}
                 Err(_) => break,
             }
+        }
+        if !alive.load(Ordering::Relaxed) {
+            return;
         }
         let _ = h.stage.try_update(|stage| {
             if !matches!(stage, Stage::Failed(_)) {
@@ -339,6 +351,7 @@ pub fn Play() -> impl IntoView {
 
     // Connect once the session cookie exists (the App requests it on load).
     let pending = Rc::new(RefCell::new(Some(rx)));
+    let alive_for_socket = alive.clone();
     Effect::new(move |_| {
         if !session.loaded.get() {
             return;
@@ -352,7 +365,7 @@ pub fn Play() -> impl IntoView {
             ));
             return;
         }
-        connect(h, room_param.clone(), rx);
+        connect(h, room_param.clone(), rx, alive_for_socket.clone());
     });
 
     // Keyboard.
