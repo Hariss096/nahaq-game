@@ -79,6 +79,27 @@ with sync_playwright() as p:
     page.wait_for_timeout(2500)
     page.mouse.up()
     shot(page, "03-race")
+
+    # The canvas must actually show something: brass coins on paper, dark ink players.
+    pixels = page.evaluate(
+        """() => {
+            const c = document.querySelector('canvas.arena');
+            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            const near = (i, r, g, b) =>
+                Math.abs(d[i] - r) < 14 && Math.abs(d[i + 1] - g) < 14 && Math.abs(d[i + 2] - b) < 14;
+            let brass = 0, paper = 0, ink = 0;
+            for (let i = 0; i < d.length; i += 4) {
+                if (near(i, 0xc3, 0x9a, 0x3a)) brass++;
+                else if (near(i, 0xf3, 0xee, 0xe2)) paper++;
+                else if (d[i] < 140 && d[i + 1] < 140 && d[i + 2] < 140) ink++;
+            }
+            return { brass, paper, ink, total: d.length / 4 };
+        }"""
+    )
+    print("canvas pixels", pixels)
+    assert pixels["paper"] > pixels["total"] * 0.5, f"arena background missing: {pixels}"
+    assert pixels["brass"] > 200, f"no coins drawn: {pixels}"
+    assert pixels["ink"] > 2000, f"no players drawn: {pixels}"
     clock_before = page.locator(".hud .clock").inner_text()
     page.wait_for_timeout(2000)
     assert page.locator(".hud .clock").inner_text() != clock_before, "race clock is not ticking"
